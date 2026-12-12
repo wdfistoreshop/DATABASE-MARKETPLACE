@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WdFistore & OPA - Cek Resi Shopee & Tokopedia</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tesseract.js untuk membaca teks gambar resi -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- PDF.js untuk membaca file PDF resi -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-card {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- LAYAR LOGIN RINGKAS (OWNER & 2 KARYAWAN)                              -->
+  <!-- ===================================================================== -->
+  <div id="loginScreen" class="min-h-screen max-w-md mx-auto bg-white shadow-xl flex flex-col justify-between p-6">
+    <div class="pt-6 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 bg-emerald-600 text-white rounded-3xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-200 text-3xl">
+          <i class="fa-solid fa-barcode"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">WdFistore & OPA</h1>
+        <p class="text-sm text-slate-500">Cek Resi Shopee & Tokopedia • J&T Express & Pos Indonesia</p>
+      </div>
+
+      <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center gap-2 text-emerald-900 font-bold text-sm">
+          <i class="fa-solid fa-user-shield text-emerald-600"></i>
+          <span>Pilih Akun Tim</span>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Masuk sesuai peran Anda agar riwayat alamat lintas hari, deteksi orderan bermasalah, dan catatan tim tetap tersinkron.
+        </p>
+
+        <div class="space-y-2.5 pt-1">
+          <button type="button" onclick="quickLogin('Owner', 'Owner')" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm py-3.5 px-4 rounded-xl shadow-sm flex items-center justify-between transition">
+            <span class="flex items-center gap-3">
+              <i class="fa-solid fa-crown text-amber-300 text-base"></i>
+              <span>Masuk sebagai Owner</span>
+            </span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+
+          <button type="button" onclick="quickLogin('Karyawan 1', 'Karyawan 1')" class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border-2 border-slate-200 font-bold text-sm py-3.5 px-4 rounded-xl flex items-center justify-between transition">
+            <span class="flex items-center gap-3">
+              <i class="fa-solid fa-box text-blue-600 text-base"></i>
+              <span>Masuk sebagai Karyawan 1</span>
+            </span>
+            <i class="fa-solid fa-arrow-right text-slate-400"></i>
+          </button>
+
+          <button type="button" onclick="quickLogin('Karyawan 2', 'Karyawan 2')" class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border-2 border-slate-200 font-bold text-sm py-3.5 px-4 rounded-xl flex items-center justify-between transition">
+            <span class="flex items-center gap-3">
+              <i class="fa-solid fa-clipboard-check text-indigo-600 text-base"></i>
+              <span>Masuk sebagai Karyawan 2</span>
+            </span>
+            <i class="fa-solid fa-arrow-right text-slate-400"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-center text-xs text-slate-400 pt-6">
+      Fokus alamat penerima • Nama &amp; No. HP disensor aman diabaikan
+    </p>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HALAMAN UTAMA CEK RESI                                                -->
+  <!-- ===================================================================== -->
+  <div id="appScreen" class="hidden max-w-md mx-auto min-h-screen bg-slate-50 shadow-xl flex flex-col pb-24 relative">
+
+    <!-- Header Utama -->
+    <header class="sticky top-0 z-30 bg-emerald-600 text-white px-4 py-3.5 shadow-md rounded-b-3xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center text-lg">
+            <i class="fa-solid fa-barcode"></i>
+          </div>
+          <div>
+            <h1 class="font-extrabold text-base leading-tight">WdFistore & OPA</h1>
+            <div class="flex items-center gap-1.5 text-xs text-emerald-100 mt-0.5">
+              <span class="w-2 h-2 rounded-full bg-lime-300"></span>
+              <span id="activeUserLabel" class="font-semibold">Owner</span>
+              <span>•</span>
+              <span>Shopee &amp; Tokopedia</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" onclick="logoutUser()" class="bg-emerald-700/80 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5">
+          <i class="fa-solid fa-right-from-bracket"></i> Ganti
+        </button>
+      </div>
+
+      <!-- Ringkasan Cepat -->
+      <div class="grid grid-cols-3 gap-2 mt-3.5 text-center">
+        <div class="bg-white/15 rounded-2xl py-2 px-1">
+          <div id="statTotalResi" class="text-lg font-extrabold">0</div>
+          <div class="text-[11px] text-emerald-100 font-medium">Total Resi</div>
+        </div>
+        <div class="bg-amber-400/25 border border-amber-300/30 rounded-2xl py-2 px-1">
+          <div id="statAlamatMirip" class="text-lg font-extrabold text-amber-200">0</div>
+          <div class="text-[11px] text-amber-100 font-medium">Alamat Mirip</div>
+        </div>
+        <div class="bg-rose-500/85 rounded-2xl py-2 px-1">
+          <div id="statBahaya" class="text-lg font-extrabold">0</div>
+          <div class="text-[11px] text-rose-100 font-medium">Hati-Hati / Retur</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: CEK RESI (UPLOAD FOTO/PDF, PLATFORM, KURIR & INPUT CEPAT)    -->
+      <!-- ================================================================= -->
+      <section id="view-cek" class="space-y-4">
+
+        <!-- Kartu Pilihan Platform & Kurir Bawaan -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-store text-emerald-600"></i>
+              <span>Pengaturan Resi Masuk</span>
+            </h2>
+            <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">Otomatis Terdeteksi</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Platform Marketplace</label>
+              <select id="defaultPlatform" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 bg-slate-50 text-slate-800 focus:outline-none focus:border-emerald-600">
+                <option value="Shopee">Shopee</option>
+                <option value="Tokopedia">Tokopedia</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Jasa Kurir</label>
+              <select id="defaultCourier" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 bg-slate-50 text-slate-800 focus:outline-none focus:border-emerald-600">
+                <option value="J&T Express">J&amp;T Express</option>
+                <option value="Pos Indonesia">Pos Indonesia</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Area Upload Foto / PDF Resi -->
+        <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 text-center space-y-3.5">
+          <input type="file" id="fileInput" multiple accept="image/jpeg,image/png,image/webp,application/pdf" class="hidden" />
+
+          <div class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto text-2xl">
+            <i class="fa-solid fa-file-invoice"></i>
+          </div>
+
+          <div>
+            <h2 class="font-extrabold text-base text-slate-900">Cek Resi dari Foto / PDF</h2>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+              Pilih banyak foto label resi atau file PDF sekaligus. Sistem fokus membaca <b>alamat</b> dan mencocokkannya dengan riwayat hari sebelumnya.
+            </p>
+          </div>
+
+          <button type="button" onclick="document.getElementById('fileInput').click()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-extrabold text-sm py-4 px-4 rounded-2xl shadow-md shadow-emerald-200 flex items-center justify-center gap-2.5 transition">
+            <i class="fa-solid fa-images text-lg"></i>
+            <span>Pilih Foto / PDF Resi</span>
+          </button>
+
+          <button type="button" onclick="loadDemoReceipts()" class="w-full bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-wand-magic-sparkles text-emerald-600"></i>
+            <span>Muat Contoh Resi Shopee &amp; Tokopedia (Lintas Hari)</span>
+          </button>
+        </div>
+
+        <!-- Progress Bar OCR / PDF -->
+        <div id="loadingBox" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-emerald-200 space-y-2.5">
+          <div class="flex items-center justify-between text-xs font-bold text-emerald-700">
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-spinner fa-spin text-base"></i>
+              <span id="loadingLabel">Membaca teks resi...</span>
+            </span>
+            <span id="loadingPercent">0%</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+            <div id="loadingBar" class="bg-emerald-600 h-3 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Pengaturan Tingkat Kemiripan Alamat -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">
+              <i class="fa-solid fa-sliders text-emerald-600 mr-1.5"></i> Batas Kemiripan Alamat
+            </span>
+            <span id="similarityLabel" class="text-xs font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-lg">Sedang (78%)</span>
+          </div>
+          <input type="range" id="similarityRange" min="60" max="95" value="78" oninput="updateSimilaritySetting(this.value)" class="w-full accent-emerald-600 h-2.5 bg-slate-200 rounded-lg cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-500">
+            <span>Longgar (60%)</span>
+            <span>Ketat (95%)</span>
+          </div>
+        </div>
+
+        <!-- Form Cek & Input Resi Manual -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-keyboard text-emerald-600"></i>
+            <span>Input / Cek Alamat Resi Cepat</span>
+          </h3>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-500">Platform</label>
+              <select id="manPlatform" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 bg-white mt-0.5">
+                <option value="Shopee">Shopee</option>
+                <option value="Tokopedia">Tokopedia</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-500">Kurir</label>
+              <select id="manCourier" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 bg-white mt-0.5">
+                <option value="J&T Express">J&amp;T Express</option>
+                <option value="Pos Indonesia">Pos Indonesia</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="manResi" placeholder="Nomor Resi (contoh: SPX... / JP...)" class="text-xs border border-slate-300 rounded-xl px-3 py-2.5" />
+            <select id="manBayar" class="text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 bg-white">
+              <option value="COD">COD</option>
+              <option value="Lunas">Lunas (Non-COD)</option>
+            </select>
+          </div>
+
+          <textarea id="manAlamat" rows="2" placeholder="Tempel atau ketik alamat penerima di sini (nama/no HP disensor tidak wajib)..." class="w-full text-xs border border-slate-300 rounded-xl px-3 py-2.5"></textarea>
+
+          <button type="button" onclick="saveManualEntry()" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-extrabold text-xs py-3.5 rounded-2xl flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-magnifying-glass-location"></i>
+            <span>Cek &amp; Kelompokkan Alamat Resi</span>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: HASIL KELOMPOK ALAMAT & DETEKSI RISIKO                       -->
+      <!-- ================================================================= -->
+      <section id="view-hasil" class="hidden space-y-3">
+
+        <!-- Filter Rentang Waktu -->
+        <div class="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-3 gap-1">
+          <button type="button" onclick="setDateFilter('SEMUA')" id="date-flt-SEMUA" class="bg-emerald-600 text-white text-xs font-extrabold py-2 rounded-xl transition">
+            Semua Riwayat
+          </button>
+          <button type="button" onclick="setDateFilter('HARI_INI')" id="date-flt-HARI_INI" class="text-slate-600 hover:bg-slate-100 text-xs font-bold py-2 rounded-xl transition">
+            Hari Ini
+          </button>
+          <button type="button" onclick="setDateFilter('7_HARI')" id="date-flt-7_HARI" class="text-slate-600 hover:bg-slate-100 text-xs font-bold py-2 rounded-xl transition">
+            7 Hari Terakhir
+          </button>
+        </div>
+
+        <!-- Filter Platform & Kurir -->
+        <div class="grid grid-cols-2 gap-2">
+          <select id="filterPlatformSelect" onchange="renderGroupCards()" class="text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700">
+            <option value="SEMUA">Semua Platform (Shopee &amp; Tokopedia)</option>
+            <option value="Shopee">Hanya Shopee</option>
+            <option value="Tokopedia">Hanya Tokopedia</option>
+          </select>
+          <select id="filterCourierSelect" onchange="renderGroupCards()" class="text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700">
+            <option value="SEMUA">Semua Kurir (J&amp;T &amp; Pos)</option>
+            <option value="J&T Express">J&amp;T Express</option>
+            <option value="Pos Indonesia">Pos Indonesia</option>
+          </select>
+        </div>
+
+        <!-- Filter Status Warna -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex gap-1.5 overflow-x-auto pb-1">
+            <button type="button" onclick="setFilterStatus('SEMUA')" id="flt-SEMUA" class="bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl shrink-0">
+              Semua (<span id="cnt-SEMUA">0</span>)
+            </button>
+            <button type="button" onclick="setFilterStatus('MERAH')" id="flt-MERAH" class="bg-white text-rose-700 border border-rose-200 text-xs font-bold px-3 py-2 rounded-xl shrink-0">
+              Hati-Hati (<span id="cnt-MERAH">0</span>)
+            </button>
+            <button type="button" onclick="setFilterStatus('KUNING')" id="flt-KUNING" class="bg-white text-amber-700 border border-amber-200 text-xs font-bold px-3 py-2 rounded-xl shrink-0">
+              Mirip (<span id="cnt-KUNING">0</span>)
+            </button>
+            <button type="button" onclick="setFilterStatus('HIJAU')" id="flt-HIJAU" class="bg-white text-emerald-700 border border-emerald-200 text-xs font-bold px-3 py-2 rounded-xl shrink-0">
+              Aman (<span id="cnt-HIJAU">0</span>)
+            </button>
+          </div>
+
+          <button type="button" onclick="clearAllReceiptsConfirm()" title="Bersihkan Riwayat Resi" class="bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold px-3 py-2 rounded-xl shrink-0">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+
+        <!-- Container Kartu Kelompok -->
+        <div id="groupsContainer" class="space-y-3.5"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: SPREADSHEET (DATABASE_RESI) & DAFTAR HITAM RTS            -->
+      <!-- ================================================================= -->
+      <section id="view-tim" class="hidden space-y-4">
+
+        <!-- Ekspor & Kirim ke Google Spreadsheet -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center text-lg">
+              <i class="fa-solid fa-table"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-sm text-slate-900">Sinkron Google Spreadsheet (Database_Resi)</h3>
+              <p class="text-[11px] text-slate-500">Kirim hasil cek resi ke sheet <b>Database_Resi</b> atau unduh CSV.</p>
+            </div>
+          </div>
+
+          <button type="button" onclick="downloadSpreadsheetCSV()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-download"></i>
+            <span>Unduh File Spreadsheet (.CSV)</span>
+          </button>
+
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+            <label class="text-xs font-bold text-slate-700 block">Link Web App Google Apps Script (.../exec)</label>
+            <input type="url" id="gsheetLinkInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs border border-slate-300 rounded-xl px-3 py-2.5 bg-white" />
+            <button type="button" onclick="saveAndSendToGoogleSheet()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2.5 rounded-xl">
+              Kirim ke Sheet Database_Resi
+            </button>
+            <div id="gsheetStatusBox" class="hidden text-[11px] rounded-xl px-3 py-2 font-semibold border"></div>
+          </div>
+        </div>
+
+        <!-- Daftar Hitam Alamat Retur / Fiktif -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-ban text-rose-600"></i>
+              <span>Daftar Hitam Alamat Retur / Fiktif</span>
+            </h3>
+            <span id="blacklistTotalBadge" class="bg-rose-100 text-rose-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+
+          <div class="flex gap-2">
+            <input type="text" id="manualBlacklistText" placeholder="Ketik alamat bermasalah..." class="flex-1 text-xs border border-slate-300 rounded-xl px-3 py-2.5" />
+            <button type="button" onclick="addBlacklistFromInput()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shrink-0">
+              Blokir
+            </button>
+          </div>
+
+          <div id="blacklistListContainer" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        </div>
+
+        <!-- Log Aktivitas Tim -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-blue-600"></i>
+            <span>Log Aktivitas Tim</span>
+          </h3>
+          <div id="activityLogsContainer" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL EDIT RESI                                                       -->
+    <!-- ===================================================================== -->
+    <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="font-extrabold text-base text-slate-900">Edit Data Resi</h3>
+          <button type="button" onclick="closeEditModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <input type="hidden" id="editDocId" />
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-bold text-slate-600">Platform</label>
+            <select id="editPlatformInput" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 mt-1 bg-white">
+              <option value="Shopee">Shopee</option>
+              <option value="Tokopedia">Tokopedia</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Kurir</label>
+            <select id="editCourierInput" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 mt-1 bg-white">
+              <option value="J&T Express">J&amp;T Express</option>
+              <option value="Pos Indonesia">Pos Indonesia</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-bold text-slate-600">Nomor Resi</label>
+            <input type="text" id="editResiInput" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 mt-1" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Pembayaran</label>
+            <select id="editBayarInput" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-3 py-2.5 mt-1 bg-white">
+              <option value="COD">COD</option>
+              <option value="Lunas">Lunas</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-600">Alamat Penerima</label>
+          <textarea id="editAlamatInput" rows="3" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 mt-1"></textarea>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="saveEditedReceipt()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3.5 rounded-2xl">
+            Simpan
+          </button>
+          <button type="button" onclick="deleteEditedReceipt()" class="bg-rose-100 text-rose-700 font-bold text-sm px-4 py-3.5 rounded-2xl">
+            Hapus
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL KONFIRMASI BERSIHKAN RESI                                       -->
+    <!-- ===================================================================== -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl text-center">
+        <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto text-xl">
+          <i class="fa-solid fa-trash-can"></i>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base text-slate-900">Bersihkan Daftar Resi?</h3>
+          <p class="text-xs text-slate-500 mt-1">Semua resi akan dihapus. Daftar Hitam Retur tetap tersimpan.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeConfirmModal()" class="flex-1 bg-slate-100 text-slate-700 font-bold text-sm py-3 rounded-xl">
+            Batal
+          </button>
+          <button type="button" onclick="executeClearAllReceipts()" class="flex-1 bg-rose-600 text-white font-bold text-sm py-3 rounded-xl">
+            Ya, Bersihkan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notifikasi -->
+    <div id="toast" class="hidden fixed bottom-24 left-4 right-4 max-w-sm mx-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3.5 rounded-2xl shadow-xl flex items-center justify-between">
+      <span id="toastText">Berhasil!</span>
+      <i class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+    </div>
+
+    <!-- Navigasi Bawah -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 px-2 py-2 flex justify-around items-center z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+      <button type="button" onclick="switchTab('cek')" id="nav-cek" class="flex-1 flex flex-col items-center py-1.5 rounded-2xl text-emerald-600 font-extrabold transition">
+        <i class="fa-solid fa-barcode text-lg mb-0.5"></i>
+        <span class="text-xs">Cek Resi</span>
+      </button>
+
+      <button type="button" onclick="switchTab('hasil')" id="nav-hasil" class="flex-1 flex flex-col items-center py-1.5 rounded-2xl text-slate-400 font-semibold transition relative">
+        <i class="fa-solid fa-layer-group text-lg mb-0.5"></i>
+        <span class="text-xs">Hasil Cek</span>
+        <span id="navBadgeCount" class="hidden absolute top-1 right-5 bg-rose-600 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+      </button>
+
+      <button type="button" onclick="switchTab('tim')" id="nav-tim" class="flex-1 flex flex-col items-center py-1.5 rounded-2xl text-slate-400 font-semibold transition">
+        <i class="fa-solid fa-table text-lg mb-0.5"></i>
+        <span class="text-xs">Sheets &amp; Retur</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA APLIKASI CEK RESI & FIRESTORE CLOUD                            -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'wdfistore-opa-cekresi';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let auth = null;
+    let db = null;
+    let firebaseUser = null;
+    let unsubReceipts = null;
+    let unsubBlacklist = null;
+    let unsubLogs = null;
+
+    if (firebaseConfig) {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    let currentUserProfile = null;
+    let allReceipts = [];
+    let blacklistItems = [];
+    let activityLogs = [];
+    let clusteredGroups = [];
+    let similarityThreshold = 78;
+    let activeFilter = 'SEMUA';
+    let activeDateFilter = 'SEMUA';
+    let savedSheetUrl = '';
+
+    // Sinkronkan pilihan dropdown default dengan form manual
+    const defPlatformEl = document.getElementById('defaultPlatform');
+    const defCourierEl = document.getElementById('defaultCourier');
+    const manPlatformEl = document.getElementById('manPlatform');
+    const manCourierEl = document.getElementById('manCourier');
+
+    defPlatformEl.addEventListener('change', () => {
+      manPlatformEl.value = defPlatformEl.value;
+    });
+    defCourierEl.addEventListener('change', () => {
+      manCourierEl.value = defCourierEl.value;
+    });
+
+    function getStartOfDayMs(ms) {
+      const d = new Date(ms);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    }
+
+    function formatRelativeDayLabel(ms) {
+      if (!ms) return 'Hari Ini';
+      const todayStart = getStartOfDayMs(Date.now());
+      const itemDayStart = getStartOfDayMs(ms);
+      const diffDays = Math.round((todayStart - itemDayStart) / 86400000);
+
+      if (diffDays <= 0) return 'Hari Ini';
+      if (diffDays === 1) return 'Kemarin';
+      if (diffDays <= 6) return `${diffDays} Hari Lalu`;
+      return new Date(ms).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    async function ensureFirebaseAuth() {
+      if (!auth) return null;
+      if (auth.currentUser) return auth.currentUser;
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          return cred.user;
+        }
+        const cred = await signInAnonymously(auth);
+        return cred.user;
+      } catch (err) {
+        console.warn('Auth fallback lokal:', err);
+        return null;
+      }
+    }
+
+    window.quickLogin = async function(displayName, role) {
+      currentUserProfile = { name: displayName, role };
+      showToast(`Masuk sebagai ${role}...`);
+      firebaseUser = await ensureFirebaseAuth();
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('activeUserLabel').textContent = currentUserProfile.name;
+      startRealtimeListeners();
+      await logTeamActivity(`${role} membuka menu Cek Resi`);
+    };
+
+    window.logoutUser = function() {
+      if (unsubReceipts) unsubReceipts();
+      if (unsubBlacklist) unsubBlacklist();
+      if (unsubLogs) unsubLogs();
+      currentUserProfile = null;
+      document.getElementById('appScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    };
+
+    function startRealtimeListeners() {
+      if (!db || !firebaseUser) {
+        try {
+          allReceipts = JSON.parse(localStorage.getItem('wdf_receipts') || '[]');
+          blacklistItems = JSON.parse(localStorage.getItem('wdf_blacklist') || '[]');
+          activityLogs = JSON.parse(localStorage.getItem('wdf_logs') || '[]');
+        } catch (e) {}
+        recalculateGroups();
+        renderBlacklistSection();
+        renderActivityLogs();
+        return;
+      }
+
+      if (unsubReceipts) unsubReceipts();
+      if (unsubBlacklist) unsubBlacklist();
+      if (unsubLogs) unsubLogs();
+
+      const receiptsCol = collection(db, 'artifacts', appId, 'public', 'data', 'wdf_receipts');
+      unsubReceipts = onSnapshot(receiptsCol, (snap) => {
+        allReceipts = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+        recalculateGroups();
+      }, (err) => console.error('Receipts listener error:', err));
+
+      const blCol = collection(db, 'artifacts', appId, 'public', 'data', 'wdf_blacklist');
+      unsubBlacklist = onSnapshot(blCol, (snap) => {
+        blacklistItems = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+        renderBlacklistSection();
+        recalculateGroups();
+      }, (err) => console.error('Blacklist listener error:', err));
+
+      const logsCol = collection(db, 'artifacts', appId, 'public', 'data', 'wdf_logs');
+      unsubLogs = onSnapshot(logsCol, (snap) => {
+        const list = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        activityLogs = list;
+        renderActivityLogs();
+      }, (err) => console.error('Logs listener error:', err));
+    }
+
+    async function saveReceiptToCloud(data) {
+      if (!db || !firebaseUser) {
+        allReceipts.push({ docId: 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...data });
+        localStorage.setItem('wdf_receipts', JSON.stringify(allReceipts));
+        recalculateGroups();
+        return;
+      }
+      const receiptsCol = collection(db, 'artifacts', appId, 'public', 'data', 'wdf_receipts');
+      await addDoc(receiptsCol, data);
+    }
+
+    async function logTeamActivity(message) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      const entry = { message, timeStr, createdAtMs: Date.now() };
+      if (!db || !firebaseUser) {
+        activityLogs.unshift(entry);
+        localStorage.setItem('wdf_logs', JSON.stringify(activityLogs.slice(0, 30)));
+        renderActivityLogs();
+        return;
+      }
+      try {
+        const logsCol = collection(db, 'artifacts', appId, 'public', 'data', 'wdf_logs');
+        await addDoc(logsCol, entry);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // =========================================================================
+    // NORMALISASI ALAMAT, DETEKSI PLATFORM & KURIR, DAN OCR / PDF
+    // =========================================================================
+    function cleanIndonesianAddress(raw) {
+      if (!raw) return '';
+      let s = String(raw).toLowerCase();
+      s = s.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\[\]]/g, ' ');
+      const dict = {
+        'jl': 'jalan', 'jln': 'jalan', 'gg': 'gang', 'no': 'nomor', 'nmr': 'nomor',
+        'kec': 'kecamatan', 'kel': 'kelurahan', 'kab': 'kabupaten', 'perum': 'perumahan',
+        'kav': 'kavling', 'blok': 'blok', 'ds': 'desa', 'kp': 'kampung',
+        'jakpus': 'jakarta pusat', 'jaksel': 'jakarta selatan',
+        'jakbar': 'jakarta barat', 'jaktim': 'jakarta timur', 'jakut': 'jakarta utara'
+      };
+      const tokens = s.split(/\s+/).filter(Boolean).map(w => {
+        if (dict[w]) return dict[w];
+        if (/^0+\d+$/.test(w)) return String(parseInt(w, 10));
+        return w;
+      });
+      return tokens.join(' ').trim();
+    }
+
+    function levenshteinDistance(a, b) {
+      const m = a.length;
+      const n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function getAddressSimilarity(normA, normB) {
+      if (!normA || !normB) return 0;
+      if (normA === normB) return 100;
+      const maxLen = Math.max(normA.length, normB.length);
+      const levSim = Math.round(((maxLen - levenshteinDistance(normA, normB)) / maxLen) * 100);
+      const setA = new Set(normA.split(' '));
+      const setB = new Set(normB.split(' '));
+      let inter = 0;
+      setA.forEach(w => { if (setB.has(w)) inter++; });
+      const jaccard = Math.round((inter / Math.max(setA.size, setB.size, 1)) * 100);
+      return Math.round((levSim * 0.55) + (jaccard * 0.45));
+    }
+
+    function isAddressInBlacklist(normAddr) {
+      for (const item of blacklistItems) {
+        const blNorm = item.normalizedAddress || cleanIndonesianAddress(item.rawAddress);
+        if (!blNorm) continue;
+        const sim = getAddressSimilarity(normAddr, blNorm);
+        const sub = (normAddr.includes(blNorm) || blNorm.includes(normAddr)) && Math.min(normAddr.length, blNorm.length) > 8;
+        if (sim >= 75 || sub) {
+          return { matched: true, reason: item.reason || 'Pernah bermasalah / retur' };
+        }
+      }
+      return { matched: false, reason: '' };
+    }
+
+    function detectPlatformFromText(text, fallback) {
+      if (/\btokopedia\b/i.test(text)) return 'Tokopedia';
+      if (/\bshopee\b|\bspx\b/i.test(text)) return 'Shopee';
+      return fallback || 'Shopee';
+    }
+
+    function detectCourierFromText(text, fallback) {
+      if (/\bpos\s*indonesia\b|\bpos\b|\beos\b|\bpaket\s*kilat\b/i.test(text)) return 'Pos Indonesia';
+      if (/\bj\s*&\s*t\b|\bjnt\b|\bj&t\s*express\b/i.test(text)) return 'J&T Express';
+      return fallback || 'J&T Express';
+    }
+
+    function parseReceiptRawText(text, fallbackName) {
+      const cleanLines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const fullText = cleanLines.join(' ');
+
+      const platform = detectPlatformFromText(fullText, defPlatformEl.value);
+      const courier = detectCourierFromText(fullText, defCourierEl.value);
+
+      const resiMatch = fullText.match(/\b(SPXID\d+|JP\d+|JX\d+|TJ\d+|P\d{10,14}|00\d{10,}|[A-Z]{2,5}\d{8,15})\b/i);
+      const resiNumber = resiMatch ? resiMatch[0].toUpperCase() : ('RESI-' + Math.floor(10000 + Math.random() * 90000));
+
+      const isCod = /\b(cod|bayar di tempat|cash on delivery|tunai)\b/i.test(fullText) && !/\bnon[\s-]?cod\b/i.test(fullText);
+      const payment = isCod ? 'COD' : 'Lunas';
+
+      // Fokus ke blok alamat penerima (mengabaikan nama/no HP yang disensor)
+      const addrKeywords = /(jl\.?|jalan|gg\.?|gang|rt\s*\d+|rw\s*\d+|kel\.?|kec\.?|kab\.?|kota|perum|blok|desa|kampung)/i;
+      const addrLines = cleanLines.filter(l => addrKeywords.test(l) && !/pengirim|sender|berat|weight|ongkir/i.test(l));
+      const rawAddress = addrLines.length > 0
+        ? addrLines.join(', ')
+        : (cleanLines.slice(0, 4).join(', ') || `Alamat dari ${fallbackName}`);
+
+      return { platform, courier, resiNumber, payment, rawAddress };
+    }
+
+    document.getElementById('fileInput').addEventListener('change', async function(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const loadingBox = document.getElementById('loadingBox');
+      const loadingBar = document.getElementById('loadingBar');
+      const loadingPercent = document.getElementById('loadingPercent');
+      const loadingLabel = document.getElementById('loadingLabel');
+      loadingBox.classList.remove('hidden');
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const pct = Math.round((i / files.length) * 100);
+        loadingBar.style.width = `${pct}%`;
+        loadingPercent.textContent = `${pct}%`;
+        loadingLabel.textContent = `Membaca resi ${i + 1} dari ${files.length}...`;
+
+        try {
+          let extractedText = '';
+          if (file.type === 'application/pdf' && window.pdfjsLib) {
+            const buf = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+            for (let p = 1; p <= pdf.numPages; p++) {
+              const page = await pdf.getPage(p);
+              const content = await page.getTextContent();
+              extractedText += content.items.map(it => it.str).join(' ') + '\n';
+            }
+          } else if (window.Tesseract) {
+            const res = await Tesseract.recognize(file, 'ind+eng');
+            extractedText = res.data.text || '';
+          }
+
+          const parsed = parseReceiptRawText(extractedText, file.name);
+          await saveReceiptToCloud({
+            ...parsed,
+            normalizedAddress: cleanIndonesianAddress(parsed.rawAddress),
+            addedBy: currentUserProfile ? currentUserProfile.role : 'Owner',
+            createdAtMs: Date.now()
+          });
+        } catch (err) {
+          console.error('OCR/PDF Error:', err);
+        }
+      }
+
+      loadingBar.style.width = '100%';
+      loadingPercent.textContent = '100%';
+      setTimeout(() => loadingBox.classList.add('hidden'), 450);
+      e.target.value = '';
+
+      await logTeamActivity(`${currentUserProfile.role} mengecek ${files.length} file resi`);
+      showToast(`${files.length} resi selesai dicek & dikelompokkan!`);
+      switchTab('hasil');
+    });
+
+    window.saveManualEntry = async function() {
+      const platform = manPlatformEl.value;
+      const courier = manCourierEl.value;
+      const resiNumber = document.getElementById('manResi').value.trim().toUpperCase() || ('RESI-' + Math.floor(10000 + Math.random() * 90000));
+      const payment = document.getElementById('manBayar').value;
+      const rawAddress = document.getElementById('manAlamat').value.trim();
+
+      if (!rawAddress) {
+        showToast('Ketik atau tempel alamat penerima terlebih dahulu.');
+        return;
+      }
+
+      await saveReceiptToCloud({
+        platform,
+        courier,
+        resiNumber,
+        payment,
+        rawAddress,
+        normalizedAddress: cleanIndonesianAddress(rawAddress),
+        addedBy: currentUserProfile ? currentUserProfile.role : 'Owner',
+        createdAtMs: Date.now()
+      });
+
+      document.getElementById('manResi').value = '';
+      document.getElementById('manAlamat').value = '';
+      await logTeamActivity(`${currentUserProfile.role} cek resi ${resiNumber} (${platform} • ${courier})`);
+      showToast('Resi dicek & ditambahkan ke kelompok!');
+      switchTab('hasil');
+    };
+
+    window.loadDemoReceipts = async function() {
+      if (!db || !firebaseUser) {
+        firebaseUser = await ensureFirebaseAuth();
+      }
+      showToast('Memuat contoh resi Shopee & Tokopedia (J&T & Pos)...');
+      const now = Date.now();
+      const day = 86400000;
+
+      const samples = [
+        {
+          platform: 'Shopee',
+          courier: 'J&T Express',
+          resiNumber: 'JX8819203941',
+          payment: 'COD',
+          rawAddress: 'Jl. Melati No. 12 RT 02 RW 05 Kel. Sukamaju Kec. Cibinong Kab. Bogor',
+          addedBy: currentUserProfile.role,
+          createdAtMs: now - 600000
+        },
+        {
+          platform: 'Tokopedia',
+          courier: 'Pos Indonesia',
+          resiNumber: 'P202612110091',
+          payment: 'COD',
+          rawAddress: 'Jalan Melati Nomor 12, RT02/RW05, Kelurahan Sukamaju, Cibinong, Bogor',
+          addedBy: 'Karyawan 1',
+          createdAtMs: now - day
+        },
+        {
+          platform: 'Shopee',
+          courier: 'Pos Indonesia',
+          resiNumber: 'P202612090442',
+          payment: 'Lunas',
+          rawAddress: 'Perum Griya Asri Blok C4 No. 10 Kec. Lowokwaru Kota Malang',
+          addedBy: 'Karyawan 2',
+          createdAtMs: now - (3 * day)
+        },
+        {
+          platform: 'Tokopedia',
+          courier: 'J&T Express',
+          resiNumber: 'JX5510293844',
+          payment: 'Lunas',
+          rawAddress: 'Perumahan Griya Asri Blok C4 Nomor 10 Lowokwaru Malang',
+          addedBy: currentUserProfile.role,
+          createdAtMs: now - 120000
+        },
+        {
+          platform: 'Shopee',
+          courier: 'J&T Express',
+          resiNumber: 'JX9900112233',
+          payment: 'COD',
+          rawAddress: 'Jl. Sudirman Kav. 45 RT 01 RW 03 Menteng Jakarta Pusat',
+          addedBy: 'Karyawan 1',
+          createdAtMs: now - 300000
+        }
+      ];
+
+      for (const s of samples) {
+        await saveReceiptToCloud({
+          ...s,
+          normalizedAddress: cleanIndonesianAddress(s.rawAddress)
+        });
+      }
+
+      await logTeamActivity(`${currentUserProfile.role} memuat contoh resi lintas hari`);
+      showToast('Contoh resi siap dilihat di tab Hasil Cek!');
+      switchTab('hasil');
+    };
+
+    // =========================================================================
+    // PENGELOMPOKAN ALAMAT & RENDER KARTU
+    // =========================================================================
+    function recalculateGroups() {
+      const groups = [];
+
+      allReceipts.forEach(item => {
+        const norm = item.normalizedAddress || cleanIndonesianAddress(item.rawAddress);
+        let target = null;
+        let maxSim = 0;
+
+        groups.forEach(g => {
+          const sim = getAddressSimilarity(norm, g.coreNorm);
+          if (sim >= similarityThreshold && sim > maxSim) {
+            maxSim = sim;
+            target = g;
+          }
+        });
+
+        if (target) {
+          target.items.push({ ...item, simPercent: maxSim });
+        } else {
+          groups.push({
+            coreAddress: item.rawAddress,
+            coreNorm: norm,
+            items: [{ ...item, simPercent: 100 }]
+          });
+        }
+      });
+
+      const todayStart = getStartOfDayMs(Date.now());
+      const sevenDaysStart = todayStart - (6 * 86400000);
+
+      groups.forEach(g => {
+        g.items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+        const total = g.items.length;
+        const codCount = g.items.filter(i => i.payment === 'COD').length;
+        const lunasCount = g.items.filter(i => i.payment === 'Lunas').length;
+        const distinctDays = new Set(g.items.map(i => getStartOfDayMs(i.createdAtMs || Date.now())));
+        const isCrossDay = distinctDays.size > 1;
+
+        g.hasTodayOrder = g.items.some(i => getStartOfDayMs(i.createdAtMs || Date.now()) >= todayStart);
+        g.hasWithin7Days = g.items.some(i => getStartOfDayMs(i.createdAtMs || Date.now()) >= sevenDaysStart);
+        g.platforms = Array.from(new Set(g.items.map(i => i.platform || 'Shopee')));
+        g.couriers = Array.from(new Set(g.items.map(i => i.courier || 'J&T Express')));
+
+        const blCheck = isAddressInBlacklist(g.coreNorm);
+
+        let statusColor = 'HIJAU';
+        let statusTitle = 'Aman (1 Resi)';
+        let noteText = 'Alamat unik dan belum ada catatan bermasalah.';
+        let specialBadge = '';
+
+        if (blCheck.matched) {
+          statusColor = 'MERAH';
+          statusTitle = 'Hati-Hati / Masuk Daftar Hitam';
+          noteText = `${blCheck.reason}. Cek sebelum proses kirim!`;
+          specialBadge = 'Daftar Hitam Retur';
+        } else if (total >= 2 && codCount >= 2) {
+          statusColor = 'MERAH';
+          statusTitle = isCrossDay ? `COD Berulang (${total}x Lintas Hari)` : `COD Berulang (${total} Resi)`;
+          noteText = `Alamat mirip muncul ${total}x dengan COD. Waspada orderan fiktif/gagal bayar!`;
+          specialBadge = isCrossDay ? `Lintas ${distinctDays.size} Hari` : `${total}x COD`;
+        } else if (total >= 2 && lunasCount === total) {
+          statusColor = 'HIJAU';
+          statusTitle = `Repeat Order Lunas (${total}x)`;
+          noteText = `Riwayat ${total}x transaksi Non-COD (Lunas) dan tidak masuk daftar hitam.`;
+          specialBadge = 'Repeat Order Lunas';
+        } else if (total >= 2) {
+          statusColor = 'KUNING';
+          statusTitle = isCrossDay ? `Alamat Mirip (${total}x Lintas Hari)` : `Alamat Mirip (${total} Resi)`;
+          noteText = `Ditemukan ${total} resi ke alamat mirip (${codCount} COD, ${lunasCount} Lunas).`;
+          specialBadge = isCrossDay ? `Lintas ${distinctDays.size} Hari` : `${total} Resi Mirip`;
+        }
+
+        g.statusColor = statusColor;
+        g.statusTitle = statusTitle;
+        g.noteText = noteText;
+        g.specialBadge = specialBadge;
+      });
+
+      const dateFiltered = groups.filter(g => {
+        if (activeDateFilter === 'HARI_INI') return g.hasTodayOrder;
+        if (activeDateFilter === '7_HARI') return g.hasWithin7Days;
+        return true;
+      });
+
+      const rank = { MERAH: 0, KUNING: 1, HIJAU: 2 };
+      dateFiltered.sort((a, b) => rank[a.statusColor] - rank[b.statusColor] || b.items.length - a.items.length);
+
+      clusteredGroups = dateFiltered;
+      renderDashboardStats();
+      renderGroupCards();
+    }
+
+    function renderDashboardStats() {
+      const totalResi = clusteredGroups.reduce((acc, g) => acc + g.items.length, 0);
+      const miripCount = clusteredGroups.filter(g => g.statusColor === 'KUNING').length;
+      const bahayaCount = clusteredGroups.filter(g => g.statusColor === 'MERAH').length;
+
+      document.getElementById('statTotalResi').textContent = totalResi;
+      document.getElementById('statAlamatMirip').textContent = miripCount;
+      document.getElementById('statBahaya').textContent = bahayaCount;
+
+      document.getElementById('cnt-SEMUA').textContent = clusteredGroups.length;
+      document.getElementById('cnt-MERAH').textContent = bahayaCount;
+      document.getElementById('cnt-KUNING').textContent = miripCount;
+      document.getElementById('cnt-HIJAU').textContent = clusteredGroups.filter(g => g.statusColor === 'HIJAU').length;
+
+      const navBadge = document.getElementById('navBadgeCount');
+      if (clusteredGroups.length > 0) {
+        navBadge.textContent = clusteredGroups.length;
+        navBadge.classList.remove('hidden');
+      } else {
+        navBadge.classList.add('hidden');
+      }
+    }
+
+    window.renderGroupCards = function() {
+      const container = document.getElementById('groupsContainer');
+      const platFilter = document.getElementById('filterPlatformSelect')?.value || 'SEMUA';
+      const courFilter = document.getElementById('filterCourierSelect')?.value || 'SEMUA';
+
+      const filtered = clusteredGroups.filter(g => {
+        const matchStatus = activeFilter === 'SEMUA' || g.statusColor === activeFilter;
+        const matchPlat = platFilter === 'SEMUA' || g.platforms.includes(platFilter);
+        const matchCour = courFilter === 'SEMUA' || g.couriers.includes(courFilter);
+        return matchStatus && matchPlat && matchCour;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200 space-y-2">
+            <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto text-xl">
+              <i class="fa-solid fa-box-open"></i>
+            </div>
+            <h3 class="font-bold text-sm text-slate-700">Belum Ada Resi Ditampilkan</h3>
+            <p class="text-xs text-slate-500">Buka tab <b>Cek Resi</b> untuk upload foto/PDF atau muat contoh.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+
+      filtered.forEach((group, idx) => {
+        let cardBorder = 'border-emerald-300';
+        let headerBg = 'bg-emerald-600 text-white';
+        let iconHtml = '<i class="fa-solid fa-circle-check"></i>';
+        let noteBox = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+
+        if (group.statusColor === 'KUNING') {
+          cardBorder = 'border-amber-400';
+          headerBg = 'bg-amber-500 text-white';
+          iconHtml = '<i class="fa-solid fa-triangle-exclamation"></i>';
+          noteBox = 'bg-amber-50 text-amber-900 border-amber-200';
+        } else if (group.statusColor === 'MERAH') {
+          cardBorder = 'border-rose-500 ring-2 ring-rose-200';
+          headerBg = 'bg-rose-600 text-white';
+          iconHtml = '<i class="fa-solid fa-circle-exclamation"></i>';
+          noteBox = 'bg-rose-50 text-rose-900 border-rose-200';
+        }
+
+        const itemsHtml = group.items.map(it => {
+          const dayLabel = formatRelativeDayLabel(it.createdAtMs);
+          return `
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex items-start justify-between gap-2">
+              <div class="space-y-1 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-extrabold text-xs text-slate-900">${escapeHtml(it.resiNumber)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">${escapeHtml(it.platform || 'Shopee')}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">${escapeHtml(it.courier || 'J&T Express')}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${it.payment === 'COD' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(it.payment)}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">${escapeHtml(dayLabel)}</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-snug break-words">${escapeHtml(it.rawAddress)}</p>
+              </div>
+              <button type="button" onclick="openEditReceiptModal('${it.docId}')" class="bg-white border border-slate-300 text-slate-700 text-xs font-bold px-2.5 py-2 rounded-xl shrink-0">
+                <i class="fa-solid fa-pen text-[10px]"></i> Edit
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        const blMatch = isAddressInBlacklist(group.coreNorm);
+        const blBtnHtml = blMatch.matched
+          ? `<button type="button" onclick="unmarkGroupBlacklist('${escapeAttr(group.coreNorm)}')" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
+              <i class="fa-solid fa-rotate-left text-emerald-600"></i>
+              <span>Pulihkan dari Daftar Hitam</span>
+            </button>`
+          : `<button type="button" onclick="markAddressBlacklist('${escapeAttr(group.coreAddress)}', '${escapeAttr(group.coreNorm)}')" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border-2 border-rose-200 font-extrabold text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
+              <i class="fa-solid fa-ban"></i>
+              <span>Tandai Bermasalah / Retur</span>
+            </button>`;
+
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-3xl shadow-sm border-2 ${cardBorder} overflow-hidden animate-card`;
+        card.innerHTML = `
+          <div class="${headerBg} px-4 py-2.5 flex items-center justify-between gap-2">
+            <div class="font-extrabold text-xs flex items-center gap-2">
+              ${iconHtml}
+              <span>${escapeHtml(group.statusTitle)}</span>
+            </div>
+            <span class="text-[11px] font-bold bg-black/20 px-2.5 py-0.5 rounded-full">#${idx + 1}</span>
+          </div>
+
+          <div class="p-4 space-y-3">
+            ${group.specialBadge ? `
+              <div>
+                <span class="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800">
+                  <i class="fa-solid fa-tag text-emerald-600"></i> ${escapeHtml(group.specialBadge)}
+                </span>
+              </div>
+            ` : ''}
+
+            <div>
+              <div class="text-[10px] font-bold text-slate-400 uppercase">Alamat Penerima:</div>
+              <p class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">${escapeHtml(group.coreAddress)}</p>
+            </div>
+
+            <div class="${noteBox} border rounded-xl px-3 py-2 text-xs font-semibold">
+              ${escapeHtml(group.noteText)}
+            </div>
+
+            <div class="space-y-2">${itemsHtml}</div>
+
+            ${blBtnHtml}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    };
+
+    // =========================================================================
+    // EDIT, DAFTAR HITAM & EKSPOR GOOGLE SPREADSHEET (DATABASE_RESI)
+    // =========================================================================
+    window.openEditReceiptModal = function(docId) {
+      const item = allReceipts.find(r => r.docId === docId);
+      if (!item) return;
+      document.getElementById('editDocId').value = item.docId;
+      document.getElementById('editPlatformInput').value = item.platform || 'Shopee';
+      document.getElementById('editCourierInput').value = item.courier || 'J&T Express';
+      document.getElementById('editResiInput').value = item.resiNumber || '';
+      document.getElementById('editBayarInput').value = item.payment || 'COD';
+      document.getElementById('editAlamatInput').value = item.rawAddress || '';
+      document.getElementById('editModal').classList.remove('hidden');
+    };
+
+    window.closeEditModal = function() {
+      document.getElementById('editModal').classList.add('hidden');
+    };
+
+    window.saveEditedReceipt = async function() {
+      const docId = document.getElementById('editDocId').value;
+      const platform = document.getElementById('editPlatformInput').value;
+      const courier = document.getElementById('editCourierInput').value;
+      const resiNumber = document.getElementById('editResiInput').value.trim().toUpperCase();
+      const payment = document.getElementById('editBayarInput').value;
+      const rawAddress = document.getElementById('editAlamatInput').value.trim();
+
+      if (!rawAddress) return;
+      const updated = {
+        platform,
+        courier,
+        resiNumber,
+        payment,
+        rawAddress,
+        normalizedAddress: cleanIndonesianAddress(rawAddress)
+      };
+
+      if (!db || !firebaseUser) {
+        allReceipts = allReceipts.map(r => r.docId === docId ? { ...r, ...updated } : r);
+        localStorage.setItem('wdf_receipts', JSON.stringify(allReceipts));
+        recalculateGroups();
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'wdf_receipts', docId), updated);
+      }
+
+      closeEditModal();
+      await logTeamActivity(`${currentUserProfile.role} mengedit resi ${resiNumber}`);
+      showToast('Data resi diperbarui!');
+    };
+
+    window.deleteEditedReceipt = async function() {
+      const docId = document.getElementById('editDocId').value;
+      if (!docId) return;
+      if (!db || !firebaseUser) {
+        allReceipts = allReceipts.filter(r => r.docId !== docId);
+        localStorage.setItem('wdf_receipts', JSON.stringify(allReceipts));
+        recalculateGroups();
+      } else {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'wdf_receipts', docId));
+      }
+      closeEditModal();
+      showToast('Resi dihapus.');
+    };
+
+    window.markAddressBlacklist = async function(rawAddress, normAddress) {
+      const entry = {
+        rawAddress,
+        normalizedAddress: normAddress || cleanIndonesianAddress(rawAddress),
+        reason: `Ditandai retur/bermasalah oleh ${currentUserProfile ? currentUserProfile.role : 'Owner'}`,
+        addedBy: currentUserProfile ? currentUserProfile.role : 'Owner',
+        createdAtMs: Date.now()
+      };
+      if (!db || !firebaseUser) {
+        blacklistItems.push({ docId: 'bl_' + Date.now(), ...entry });
+        localStorage.setItem('wdf_blacklist', JSON.stringify(blacklistItems));
+        renderBlacklistSection();
+        recalculateGroups();
+      } else {
+        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'wdf_blacklist'), entry);
+      }
+      await logTeamActivity(`${currentUserProfile.role} memblokir alamat bermasalah`);
+      showToast('Alamat masuk Daftar Hitam!');
+    };
+
+    window.unmarkGroupBlacklist = async function(coreNorm) {
+      for (const item of blacklistItems) {
+        const sim = getAddressSimilarity(coreNorm, item.normalizedAddress || '');
+        if (sim >= 75 || coreNorm.includes(item.normalizedAddress || '')) {
+          if (!db || !firebaseUser) {
+            blacklistItems = blacklistItems.filter(b => b.docId !== item.docId);
+          } else {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'wdf_blacklist', item.docId));
+          }
+        }
+      }
+      if (!db || !firebaseUser) {
+        localStorage.setItem('wdf_blacklist', JSON.stringify(blacklistItems));
+        renderBlacklistSection();
+        recalculateGroups();
+      }
+      showToast('Alamat dipulihkan dari Daftar Hitam.');
+    };
+
+    window.addBlacklistFromInput = async function() {
+      const el = document.getElementById('manualBlacklistText');
+      const raw = el.value.trim();
+      if (!raw) {
+        showToast('Ketik alamat terlebih dahulu.');
+        return;
+      }
+      await markAddressBlacklist(raw, cleanIndonesianAddress(raw));
+      el.value = '';
+    };
+
+    window.removeBlacklistItem = async function(docId) {
+      if (!db || !firebaseUser) {
+        blacklistItems = blacklistItems.filter(b => b.docId !== docId);
+        localStorage.setItem('wdf_blacklist', JSON.stringify(blacklistItems));
+        renderBlacklistSection();
+        recalculateGroups();
+      } else {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'wdf_blacklist', docId));
+      }
+      showToast('Dihapus dari Daftar Hitam.');
+    };
+
+    function renderBlacklistSection() {
+      const container = document.getElementById('blacklistListContainer');
+      const badge = document.getElementById('blacklistTotalBadge');
+      if (badge) badge.textContent = blacklistItems.length;
+      if (!container) return;
+
+      if (blacklistItems.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">Belum ada alamat dalam Daftar Hitam.</p>`;
+        return;
+      }
+
+      container.innerHTML = blacklistItems.map(it => `
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900 break-words">${escapeHtml(it.rawAddress)}</div>
+            <div class="text-[11px] text-rose-700 mt-0.5">${escapeHtml(it.reason || '')}</div>
+          </div>
+          <button type="button" onclick="removeBlacklistItem('${it.docId}')" class="text-rose-600 p-1.5">
+            <i class="fa-solid fa-trash text-xs"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderActivityLogs() {
+      const container = document.getElementById('activityLogsContainer');
+      if (!container) return;
+      if (activityLogs.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">Belum ada aktivitas.</p>`;
+        return;
+      }
+      container.innerHTML = activityLogs.slice(0, 12).map(l => `
+        <div class="bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-700 font-medium">${escapeHtml(l.message)}</span>
+          <span class="text-[10px] text-slate-400 font-bold shrink-0">${escapeHtml(l.timeStr || '')}</span>
+        </div>
+      `).join('');
+    }
+
+    window.clearAllReceiptsConfirm = function() {
+      if (allReceipts.length === 0) {
+        showToast('Daftar resi sudah kosong.');
+        return;
+      }
+      document.getElementById('confirmModal').classList.remove('hidden');
+    };
+
+    window.closeConfirmModal = function() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    };
+
+    window.executeClearAllReceipts = async function() {
+      closeConfirmModal();
+      if (!db || !firebaseUser) {
+        allReceipts = [];
+        localStorage.setItem('wdf_receipts', '[]');
+        recalculateGroups();
+      } else {
+        for (const r of allReceipts) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'wdf_receipts', r.docId));
+        }
+      }
+      showToast('Daftar resi dibersihkan.');
+    };
+
+    function buildDatabaseResiRows() {
+      const rows = [];
+      clusteredGroups.forEach((g, idx) => {
+        g.items.forEach(it => {
+          rows.push({
+            timestamp: it.createdAtMs ? new Date(it.createdAtMs).toLocaleString('id-ID') : new Date().toLocaleString('id-ID'),
+            relativeDay: formatRelativeDayLabel(it.createdAtMs),
+            groupId: `Kelompok #${idx + 1}`,
+            resiNumber: it.resiNumber,
+            platform: it.platform || 'Shopee',
+            courier: it.courier || 'J&T Express',
+            payment: it.payment,
+            similarity: it.simPercent || 100,
+            riskLabel: g.statusTitle,
+            historyBadge: g.specialBadge || 'Order Tunggal',
+            normalizedAddress: g.coreAddress,
+            rawAddress: it.rawAddress,
+            addedBy: it.addedBy || (currentUserProfile ? currentUserProfile.role : 'Owner'),
+            notes: ''
+          });
+        });
+      });
+      return rows;
+    }
+
+    window.downloadSpreadsheetCSV = function() {
+      const rows = buildDatabaseResiRows();
+      if (rows.length === 0) {
+        showToast('Belum ada resi untuk diunduh.');
+        return;
+      }
+      const headers = [
+        'Waktu', 'Hari Relatif', 'Kelompok', 'No Resi', 'Platform', 'Kurir',
+        'Bayar', 'Kemiripan (%)', 'Status', 'Jejak History', 'Alamat Inti',
+        'Alamat Asli', 'Diinput Oleh', 'Catatan Revisi'
+      ];
+      const lines = [
+        headers.join(','),
+        ...rows.map(r => [
+          r.timestamp, r.relativeDay, r.groupId, r.resiNumber, r.platform, r.courier,
+          r.payment, `${r.similarity}%`, r.riskLabel, r.historyBadge, r.normalizedAddress,
+          r.rawAddress, r.addedBy, r.notes
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      ];
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `WdFistore_OPA_Database_Resi_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast('File CSV Database_Resi berhasil diunduh!');
+    };
+
+    function setGsheetStatus(msg, type = 'info') {
+      const box = document.getElementById('gsheetStatusBox');
+      if (!box) return;
+      box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-amber-50', 'text-amber-900', 'border-amber-200');
+      if (type === 'success') box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      else if (type === 'error') box.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+      else box.classList.add('bg-amber-50', 'text-amber-900', 'border-amber-200');
+      box.textContent = msg;
+    }
+
+    window.saveAndSendToGoogleSheet = async function() {
+      const url = document.getElementById('gsheetLinkInput').value.trim();
+      if (!url || !url.includes('script.google.com') || !url.includes('/exec')) {
+        setGsheetStatus('Masukkan URL Web App Google Apps Script yang valid dan berakhiran /exec.', 'error');
+        return;
+      }
+      savedSheetUrl = url;
+      const rows = buildDatabaseResiRows();
+      if (rows.length === 0) {
+        setGsheetStatus('Link tersimpan. Muat atau cek resi terlebih dahulu untuk mengirim data.', 'info');
+        return;
+      }
+      try {
+        setGsheetStatus(`Mengirim ${rows.length} baris ke sheet Database_Resi...`, 'info');
+        await fetch(savedSheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ rows })
+        });
+        setGsheetStatus(`Terkirim ${rows.length} baris ke Database_Resi. Pastikan akses Web App diatur ke "Anyone / Siapa saja".`, 'success');
+        showToast('Terkirim ke Google Spreadsheet!');
+      } catch (e) {
+        setGsheetStatus('Gagal mengirim data ke Google Sheets.', 'error');
+      }
+    };
+
+    // =========================================================================
+    // NAVIGASI, FILTER & UTILITAS
+    // =========================================================================
+    window.switchTab = function(tab) {
+      ['cek', 'hasil', 'tim'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          btn.classList.remove('text-slate-400', 'font-semibold');
+          btn.classList.add('text-emerald-600', 'font-extrabold');
+        } else {
+          btn.classList.add('text-slate-400', 'font-semibold');
+          btn.classList.remove('text-emerald-600', 'font-extrabold');
+        }
+      });
+    };
+
+    window.setFilterStatus = function(status) {
+      activeFilter = status;
+      ['SEMUA', 'MERAH', 'KUNING', 'HIJAU'].forEach(s => {
+        const btn = document.getElementById(`flt-${s}`);
+        btn.className = s === status
+          ? 'bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl shrink-0'
+          : 'bg-white text-slate-700 border border-slate-200 text-xs font-bold px-3 py-2 rounded-xl shrink-0';
+      });
+      renderGroupCards();
+    };
+
+    window.setDateFilter = function(mode) {
+      activeDateFilter = mode;
+      ['SEMUA', 'HARI_INI', '7_HARI'].forEach(m => {
+        const btn = document.getElementById(`date-flt-${m}`);
+        btn.className = m === mode
+          ? 'bg-emerald-600 text-white text-xs font-extrabold py-2 rounded-xl transition'
+          : 'text-slate-600 hover:bg-slate-100 text-xs font-bold py-2 rounded-xl transition';
+      });
+      recalculateGroups();
+    };
+
+    window.updateSimilaritySetting = function(val) {
+      similarityThreshold = parseInt(val, 10);
+      const label = similarityThreshold >= 85 ? 'Ketat' : similarityThreshold <= 70 ? 'Longgar' : 'Sedang';
+      document.getElementById('similarityLabel').textContent = `${label} (${similarityThreshold}%)`;
+      recalculateGroups();
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
